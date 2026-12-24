@@ -11,9 +11,16 @@ if (!container) {
   throw new Error('找不到挂载节点 #root');
 }
 
+/**
+ * 路由 basename 跟随 Vite 的 BASE_URL：
+ * - 根路径部署时 BASE_URL 为 `/`，basename 为 `/`；
+ * - 子路径部署时 BASE_URL 为 `/online-space/<id>/`，basename 为 `/online-space/<id>`。
+ */
+const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
+
 createRoot(container).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={basename}>
       <App />
     </BrowserRouter>
   </StrictMode>,

@@ -175,16 +175,57 @@ npm run preview -- --host 0.0.0.0 --port 4173
 npx serve -s dist -l 4173
 ```
 
-### 方式三：GitHub Pages / 子路径部署
+### 方式三：一键部署到 GitCode AI Space（`deploy.sh`）
 
-若站点部署在子路径（例如 `https://<user>.github.io/git-atlas/`），需要两处调整：
+项目自带部署脚本 `deploy.sh`，会自动完成：**单元测试 → 以 Space 基路径构建 → 同步 `dist/` 到静态空间仓库（保留 `.git` 与 `README.md` 空间元数据）→ 提交并推送**，推送后由 GitCode AI Space 自动更新站点。
 
-1. 在 `vite.config.ts` 中设置 `base: '/git-atlas/'`；
-2. 在 `src/main.tsx` 的 `<BrowserRouter>` 上设置 `basename="/git-atlas"`。
+```bash
+# 首次使用：准备好静态空间仓库（默认放在项目同级目录 ../gitlas）
+# git clone <你的 Space 仓库地址> ../gitlas
 
-然后重新 `npm run build`。同时因为 History 路由直接刷新子路径会 404，GitHub Pages 需额外配置 404 回退（如复制 `index.html` 为 `404.html`，或改用 Hash 路由）。
+# 完整部署：测试 + 构建 + 同步 + 提交 + 推送
+./deploy.sh
+# 或 npm run deploy
 
-### 方式四：容器 / 任意对象存储
+# 常用选项
+./deploy.sh --no-push       # 演练：只构建、同步并本地提交，不推送
+./deploy.sh --skip-tests    # 跳过单元测试
+./deploy.sh --skip-build    # 复用现有 dist/
+./deploy.sh -m "更新文案"    # 自定义提交信息
+./deploy.sh -h              # 查看帮助
+```
+
+默认部署参数（均可通过环境变量覆盖）：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `SPACE_BASE` | `/online-space/bb95afc3deab43eb89464942fb5e912e` | 站点部署前缀，自动写入 Vite `base` 与路由 `basename` |
+| `DEPLOY_DIR` | `../gitlas` | 静态空间仓库目录 |
+| `DEPLOY_BRANCH` | `main` | 推送分支 |
+| `REMOTE_NAME` | `origin` | 推送远端 |
+
+```bash
+# 示例：部署到另一个 Space
+SPACE_BASE=/online-space/<space-id> DEPLOY_DIR=../my-space ./deploy.sh
+```
+
+> 前提：页面路由基于 HTML5 History，GitCode AI Space 已支持静态空间内的路由回退；若迁移到不支持回退的静态托管，请参考下方方式四补充 404 回退规则。
+
+### 方式四：GitHub Pages / 其他子路径部署
+
+站点基路径由环境变量 `APP_BASE` 注入，无需手动改代码：
+
+```bash
+# 构建到 /git-atlas/ 子路径
+APP_BASE=/git-atlas/ npm run build
+```
+
+- `vite.config.ts` 会把 `APP_BASE` 规范化为 Vite `base`（未设置时为 `/`）；
+- `src/main.tsx` 的 `BrowserRouter basename` 会自动跟随 `import.meta.env.BASE_URL`。
+
+因为 History 路由直接刷新子路径会 404，GitHub Pages 需额外配置 404 回退（如复制 `index.html` 为 `404.html`，或改用 Hash 路由）。
+
+### 方式五：容器 / 任意对象存储
 
 - `dist/` 为纯静态文件，可直接上传至对象存储 + CDN，并设置「404 回退到 `index.html`」。
 - 也可用 Nginx 基础镜像封装 `dist/` 打成容器镜像，仅需暴露 80 端口并保留上述 `try_files` 配置。
@@ -195,6 +236,7 @@ npx serve -s dist -l 4173
 
 ```text
 git-atlas/
+├── deploy.sh                   # 一键部署脚本（构建 → 同步静态空间仓库 → 提交推送）
 ├── docs/
 │   └── screenshots/            # README 截图（GitHub 相对路径引用）
 ├── public/
